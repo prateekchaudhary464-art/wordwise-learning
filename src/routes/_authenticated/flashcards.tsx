@@ -8,8 +8,8 @@ import { AchievementPopup } from "@/components/AchievementPopup";
 import { MynahMascot } from "@/components/MynahMascot";
 import { supabase } from "@/integrations/supabase/client";
 import { getLatestSession } from "@/lib/session";
-import { SPEECH_LANG, type Language } from "@/lib/practice";
-import { notifyProgress, toDateKey } from "@/lib/gamification";
+import { DAILY_GOAL_MAX, SPEECH_LANG, clampDailyGoal, type Language } from "@/lib/practice";
+import { notifyProgress } from "@/lib/gamification";
 import { NoSession } from "@/components/NoSession";
 
 export const Route = createFileRoute("/_authenticated/flashcards")({
@@ -31,18 +31,12 @@ type MimicResult = { cardId: string; transcript: string; ok: boolean };
 type PastAttempt = { vocabulary_id: string; correct: boolean; started_at: string };
 
 const TACTILE =
-  "rounded-2xl border-2 border-b-4 border-black/15 active:border-b-2 active:translate-y-0.5 transition-all";
+  "rounded-2xl border-2 border-b-4 border-black/15 dark:border-white/15 active:border-b-2 active:translate-y-0.5 transition-all";
 const CARD =
   "card-paper rounded-2xl border-2 border-b-4 shadow-[0_4px_0_0_rgba(120,80,40,0.12),0_12px_24px_-10px_rgba(120,80,40,0.3)]";
 const FACE =
   "absolute inset-0 flex flex-col overflow-y-auto p-6 sm:p-8 [backface-visibility:hidden] [-webkit-backface-visibility:hidden]";
 const CHEERS = ["Shabaash!", "Zabardast!", "Wah, kya baat!", "Bahut badhiya!"];
-
-/** Keeps any stored daily goal inside 1 to 50 (default 5). */
-function clampDailyGoal(value: number | null | undefined): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return 5;
-  return Math.min(50, Math.max(1, Math.floor(value)));
-}
 
 const RECOGNITION_LANG: Record<string, string> = {
   Hindi: "hi-IN",
@@ -217,7 +211,8 @@ function buildDeck(vocab: Card[], past: PastAttempt[], goal: number, seed: strin
     ...seededShuffle(needPractice, `${seed}-need`).map((c) => ({ ...c, isNew: false })),
     ...seededShuffle(mastered, `${seed}-review`).map((c) => ({ ...c, isNew: false })),
   ];
-  return ordered.slice(0, Math.min(goal, 50));
+  // No hardcoded card count: the deck is exactly the daily goal (1-40), or every word if fewer exist.
+  return ordered.slice(0, Math.min(goal, DAILY_GOAL_MAX));
 }
 
 // ---------------------------------------------------------------------------
@@ -228,6 +223,7 @@ function Flashcards() {
   const [session, setSession] = useState<{ id: string; language: string } | null | undefined>(undefined);
   const [ready, setReady] = useState(false);
   const [cards, setCards] = useState<DeckCard[]>([]);
+  const [goal, setGoal] = useState(5);
   const [i, setI] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -249,7 +245,8 @@ function Flashcards() {
       }
       const { data: u } = await supabase.auth.getUser();
       const uid = u.user?.id ?? "";
-      const todayKey = toDateKey(new Date());
+      // UTC day, so the deck changes once a day and never moves on refresh.
+      const todayKey = new Date().toISOString().slice(0, 10);
 
       const [vocabRes, prefRes] = await Promise.all([
         supabase.from("vocabulary").select("*").eq("language", s.language),
@@ -260,7 +257,8 @@ function Flashcards() {
       }
       // Strict single-language filtering: query filter plus a defensive check.
       const vocab: Card[] = (vocabRes.data ?? []).filter((v) => v.language === s.language);
-      const goal = clampDailyGoal(prefRes.data?.daily_goal);
+      const dailyGoal = clampDailyGoal(prefRes.data?.daily_goal);
+      setGoal(dailyGoal);
 
       let past: PastAttempt[] = [];
       if (vocab.length > 0) {
@@ -279,10 +277,10 @@ function Flashcards() {
             started_at: r.sessions.started_at,
           }))
           // Only attempts from earlier days shape today's deck, so refreshing mid-session keeps it stable.
-          .filter((a) => toDateKey(new Date(a.started_at)) < todayKey);
+          .filter((a) => new Date(a.started_at).toISOString().slice(0, 10) < todayKey);
       }
 
-      setCards(buildDeck(vocab, past, goal, `${uid}-${s.language}-${todayKey}`));
+      setCards(buildDeck(vocab, past, dailyGoal, `${uid}-${s.language}-${todayKey}`));
       setReady(true);
     })();
   }, []);
@@ -445,10 +443,16 @@ function Flashcards() {
       </div>
 
       {cards.length > 0 && (
-        <p className="mt-2 inline-flex items-center gap-2 rounded-full border-2 border-b-4 border-teal-700/20 bg-white px-3 py-1 text-xs font-bold text-teal-900">
+        <p className="mt-2 inline-flex items-center gap-2 rounded-full border-2 border-b-4 border-teal-700/20 bg-white px-3 py-1 text-xs font-bold text-teal-900 dark:border-teal-400/30 dark:bg-card dark:text-teal-100">
           <span>✨ New Today: {newCount}</span>
           <span aria-hidden="true" className="text-teal-700/40">·</span>
           <span>🔁 Review: {reviewCount}</span>
+        </p>
+      )}
+
+      {cards.length > 0 && cards.length < goal && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Daily goal is {goal}, but only {cards.length} {session.language} {cards.length === 1 ? "word is" : "words are"} available right now, so you get them all.
         </p>
       )}
 
@@ -472,7 +476,7 @@ function Flashcards() {
         <>
           <div className="mt-4 flex items-center gap-2">
             <MynahMascot mood={listening ? "listening" : "thinking"} size="sm" />
-            <p className="rounded-2xl border-2 border-b-4 border-teal-700/20 bg-white px-3 py-1.5 text-sm font-semibold text-teal-900">
+            <p className="rounded-2xl border-2 border-b-4 border-teal-700/20 bg-white px-3 py-1.5 text-sm font-semibold text-teal-900 dark:border-teal-400/30 dark:bg-card dark:text-teal-100">
               {coachLine}
             </p>
           </div>
@@ -512,7 +516,7 @@ function Flashcards() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className={`${TACTILE} ${listening ? "border-teal-600 bg-teal-50 text-teal-800" : ""}`}
+                      className={`${TACTILE} ${listening ? "border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950 dark:text-teal-200" : ""}`}
                       disabled={!micSupported}
                       aria-pressed={listening}
                       tabIndex={revealed ? -1 : 0}
@@ -535,8 +539,8 @@ function Flashcards() {
                     role="status"
                     className={`mt-4 rounded-2xl border-2 border-b-4 px-3 py-2 text-sm font-semibold ${
                       mimicForCard.ok
-                        ? "border-green-600/40 bg-green-100 text-green-900"
-                        : "border-amber-500/50 bg-amber-100 text-amber-900"
+                        ? "border-green-600/40 bg-green-100 text-green-900 dark:border-green-500/40 dark:bg-green-950 dark:text-green-200"
+                        : "border-amber-500/50 bg-amber-100 text-amber-900 dark:border-amber-400/40 dark:bg-amber-950 dark:text-amber-200"
                     }`}
                   >
                     {mimicForCard.ok
