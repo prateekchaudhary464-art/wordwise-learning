@@ -47,7 +47,10 @@ function Flashcards() {
   const done = i >= cards.length && cards.length > 0;
 
   function listen() {
-    if (!card || typeof window === "undefined" || !window.speechSynthesis) return toast.error("Voice isn't supported in this browser.");
+    if (!card || typeof window === "undefined" || !window.speechSynthesis) {
+    toast.error("Voice isn't supported in this browser.");
+    return;
+  }
     const u = new SpeechSynthesisUtterance(card.word.split(" (")[0]);
     u.lang = SPEECH_LANG[session!.language as Language] ?? "en-US";
     window.speechSynthesis.cancel();
@@ -61,7 +64,10 @@ function Flashcards() {
       session_id: session.id, vocabulary_id: card.id, answer: correct ? "I Knew It" : "Need Practice", correct,
     });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     setRevealed(false);
     setI((n) => n + 1);
   }
