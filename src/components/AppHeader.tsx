@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-
+import { MynahBrand } from "@/components/MynahMascot";
 const links = [
   { to: "/", label: "Choose Language" },
   { to: "/flashcards", label: "Flashcards" },
@@ -16,9 +16,9 @@ export function AppHeader() {
   return (
     <header className="border-b border-border bg-card/80 backdrop-blur">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
-        <Link to="/" className="mr-auto font-display text-lg font-bold text-primary">
-          Lingo<span className="text-accent-foreground">Mate</span>
-        </Link>
+       <Link to="/" className="mr-auto flex items-center">
+  <MynahBrand />
+</Link>
         <nav className="flex flex-wrap gap-1">
           {links.map((l) => (
             <Link
