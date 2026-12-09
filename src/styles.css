@@ -9,7 +9,8 @@
 @source "../src";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Both dark themes (.dark and .superdark) switch on every dark: utility. */
+@custom-variant dark (&:where(.dark, .dark *, .superdark, .superdark *));
 
 /*
  * Design system definition.
@@ -21,8 +22,8 @@
  * The @theme inline block maps CSS custom properties to Tailwind utility
  * classes (e.g. --color-primary -> bg-primary, text-primary).
  *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
+ * The :root/.light, .dark and .superdark blocks define the actual color values.
+ * Light keeps the warm cream/teal oklch palette; the two dark themes use exact hex values.
  *
  * To add a new semantic color:
  * 1. Add the variable to :root (light value) and .dark (dark value)
@@ -77,7 +78,8 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {
+:root,
+.light {
   --radius: 1rem;
   --background: oklch(0.975 0.015 85);
   --foreground: oklch(0.24 0.03 200);
@@ -115,6 +117,95 @@
   --sidebar-ring: oklch(0.45 0.09 195);
   --shadow-card: 0 1px 0 oklch(0.88 0.03 85), 0 18px 40px -24px color-mix(in oklab, var(--primary) 45%, transparent);
   --gradient-hero: radial-gradient(circle at 15% 0%, color-mix(in oklab, var(--accent) 35%, transparent), transparent 45%), radial-gradient(circle at 90% 10%, color-mix(in oklab, var(--primary) 18%, transparent), transparent 40%);
+  --mynah-ink: #0f172a;
+  --mynah-teal: #115e59;
+  color-scheme: light;
+}
+
+/* Deep slate: #0f172a background, #1e293b cards */
+.dark {
+  --background: #0f172a;
+  --foreground: #e2e8f0;
+  --card: #1e293b;
+  --card-foreground: #e2e8f0;
+  --popover: #1e293b;
+  --popover-foreground: #e2e8f0;
+  --primary: #2dd4bf;
+  --primary-foreground: #042f2e;
+  --secondary: #334155;
+  --secondary-foreground: #e2e8f0;
+  --muted: #273449;
+  --muted-foreground: #94a3b8;
+  --accent: #fbbf24;
+  --accent-foreground: #1c1304;
+  --success: #4ade80;
+  --success-foreground: #052e16;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #334155;
+  --input: #334155;
+  --ring: #2dd4bf;
+  --chart-1: #2dd4bf;
+  --chart-2: #fbbf24;
+  --chart-3: #4ade80;
+  --chart-4: #f87171;
+  --chart-5: #94a3b8;
+  --sidebar: #0f172a;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #042f2e;
+  --sidebar-accent: #334155;
+  --sidebar-accent-foreground: #e2e8f0;
+  --sidebar-border: #334155;
+  --sidebar-ring: #2dd4bf;
+  --shadow-card: 0 1px 0 #334155, 0 18px 40px -24px rgba(0, 0, 0, 0.75);
+  --gradient-hero: radial-gradient(circle at 15% 0%, rgba(251, 191, 36, 0.08), transparent 45%), radial-gradient(circle at 90% 10%, rgba(45, 212, 191, 0.1), transparent 40%);
+  --mynah-ink: #475569;
+  --mynah-teal: #0f766e;
+  color-scheme: dark;
+}
+
+/* Pure OLED black: #000000 background, #09090b cards */
+.superdark {
+  --background: #000000;
+  --foreground: #fafafa;
+  --card: #09090b;
+  --card-foreground: #fafafa;
+  --popover: #09090b;
+  --popover-foreground: #fafafa;
+  --primary: #2dd4bf;
+  --primary-foreground: #042f2e;
+  --secondary: #18181b;
+  --secondary-foreground: #fafafa;
+  --muted: #111113;
+  --muted-foreground: #a1a1aa;
+  --accent: #fbbf24;
+  --accent-foreground: #1c1304;
+  --success: #4ade80;
+  --success-foreground: #052e16;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #27272a;
+  --input: #27272a;
+  --ring: #2dd4bf;
+  --chart-1: #2dd4bf;
+  --chart-2: #fbbf24;
+  --chart-3: #4ade80;
+  --chart-4: #f87171;
+  --chart-5: #a1a1aa;
+  --sidebar: #000000;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #042f2e;
+  --sidebar-accent: #18181b;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: #27272a;
+  --sidebar-ring: #2dd4bf;
+  --shadow-card: 0 1px 0 #27272a, 0 18px 40px -24px rgba(0, 0, 0, 1);
+  --gradient-hero: none;
+  --mynah-ink: #52525b;
+  --mynah-teal: #0f766e;
+  color-scheme: dark;
 }
 
 @layer base {
