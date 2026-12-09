@@ -6,7 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { LANGUAGES, parseDailyGoal, type Language } from "@/lib/practice";
+import {
+  DAILY_GOAL_MAX,
+  DAILY_GOAL_MIN,
+  LANGUAGES,
+  clampDailyGoal,
+  parseDailyGoal,
+  type Language,
+} from "@/lib/practice";
 import { cn } from "@/lib/utils";
 
 const FLAGS: Record<Language, string> = { Hindi: "नमस्ते", English: "Hello", Spanish: "Hola", French: "Bonjour" };
@@ -34,7 +41,7 @@ function ChooseLanguage() {
   useEffect(() => {
     if (!user) return;
     supabase.from("preferences").select("daily_goal").eq("user_id", user.id).maybeSingle()
-      .then(({ data }) => { if (data) setGoal(String(data.daily_goal)); });
+      .then(({ data }) => { if (data) setGoal(String(clampDailyGoal(data.daily_goal))); });
   }, [user]);
 
   async function start() {
@@ -73,8 +80,8 @@ function ChooseLanguage() {
       </div>
       <div className="mt-8 card-paper flex flex-col gap-4 p-5 sm:flex-row sm:items-end">
         <div className="grid flex-1 gap-1.5">
-          <Label htmlFor="goal">Daily goal (cards per day)</Label>
-          <Input id="goal" type="number" min={1} step={1} value={goal} onChange={(e) => setGoal(e.target.value)} aria-invalid={!!error} />
+          <Label htmlFor="goal">Daily goal (cards per day, {DAILY_GOAL_MIN}–{DAILY_GOAL_MAX})</Label>
+          <Input id="goal" type="number" min={1} max={40} step={1} value={goal} onChange={(e) => setGoal(e.target.value)} aria-invalid={!!error} />
           {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
         <Button size="lg" onClick={start} disabled={busy || loading}>Start Practice</Button>
