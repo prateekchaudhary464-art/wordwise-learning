@@ -8,14 +8,25 @@ export const SPEECH_LANG: Record<Language, string> = {
   French: "fr-FR",
 };
 
-/** Returns a positive whole number, or an error message for blank, zero, negative or invalid input. */
+export const DAILY_GOAL_MIN = 1;
+export const DAILY_GOAL_MAX = 40;
+export const DAILY_GOAL_DEFAULT = 5;
+
+/** Returns a whole number from 1 to 40, or an error message for blank, zero, negative, too-large or invalid input. */
 export function parseDailyGoal(raw: string): { ok: true; value: number } | { ok: false; error: string } {
   const t = raw.trim();
   if (t === "") return { ok: false, error: "Please enter a daily goal." };
   const n = Number(t);
-  if (!Number.isInteger(n)) return { ok: false, error: "Daily goal must be a whole number." };
-  if (n <= 0) return { ok: false, error: "Daily goal must be at least 1." };
+  if (!Number.isFinite(n) || !Number.isInteger(n)) return { ok: false, error: "Daily goal must be a whole number." };
+  if (n <= 0) return { ok: false, error: `Daily goal must be at least ${DAILY_GOAL_MIN}.` };
+  if (n > DAILY_GOAL_MAX) return { ok: false, error: `Daily goal can't be more than ${DAILY_GOAL_MAX} cards.` };
   return { ok: true, value: n };
+}
+
+/** Keeps any stored daily goal inside 1 to 40 (falls back to 5 when missing or invalid). */
+export function clampDailyGoal(value: number | null | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return DAILY_GOAL_DEFAULT;
+  return Math.min(DAILY_GOAL_MAX, Math.max(DAILY_GOAL_MIN, Math.floor(value)));
 }
 
 export function isBlankMessage(text: string) {
