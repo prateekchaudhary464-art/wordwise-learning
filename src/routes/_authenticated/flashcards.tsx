@@ -9,7 +9,7 @@ import { MynahMascot } from "@/components/MynahMascot";
 import { supabase } from "@/integrations/supabase/client";
 import { getLatestSession } from "@/lib/session";
 import { SPEECH_LANG, type Language } from "@/lib/practice";
-import { clampDailyGoal, notifyProgress, toDateKey } from "@/lib/gamification";
+import { notifyProgress, toDateKey } from "@/lib/gamification";
 import { NoSession } from "@/components/NoSession";
 
 export const Route = createFileRoute("/_authenticated/flashcards")({
@@ -37,6 +37,12 @@ const CARD =
 const FACE =
   "absolute inset-0 flex flex-col overflow-y-auto p-6 sm:p-8 [backface-visibility:hidden] [-webkit-backface-visibility:hidden]";
 const CHEERS = ["Shabaash!", "Zabardast!", "Wah, kya baat!", "Bahut badhiya!"];
+
+/** Keeps any stored daily goal inside 1 to 50 (default 5). */
+function clampDailyGoal(value: number | null | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 5;
+  return Math.min(50, Math.max(1, Math.floor(value)));
+}
 
 const RECOGNITION_LANG: Record<string, string> = {
   Hindi: "hi-IN",
