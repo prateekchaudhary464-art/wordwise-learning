@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Progress } from "@/components/ui/progress";
+import { AchievementPopup } from "@/components/AchievementPopup";
+import { MynahMascot } from "@/components/MynahMascot";
 import { supabase } from "@/integrations/supabase/client";
 import { computeProgress } from "@/lib/practice";
+import { TIERS, computeStreak, getRank } from "@/lib/gamification";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/progress")({
   head: () => ({
@@ -16,65 +20,6 @@ export const Route = createFileRoute("/_authenticated/progress")({
   component: ProgressPage,
 });
 
-type Tier = {
-  name: string;
-  min: number;
-  emoji: string;
-  badgeClass: string;
-};
-
-const TIERS: Tier[] = [
-  { name: "Bronze", min: 0, emoji: "🥉", badgeClass: "bg-amber-700/15 text-amber-800 border-amber-700/40" },
-  { name: "Silver", min: 5, emoji: "🥈", badgeClass: "bg-slate-400/20 text-slate-600 border-slate-400/60" },
-  { name: "Gold", min: 15, emoji: "🥇", badgeClass: "bg-yellow-400/20 text-yellow-700 border-yellow-500/60" },
-  { name: "Diamond", min: 30, emoji: "💎", badgeClass: "bg-cyan-400/20 text-cyan-700 border-cyan-500/60" },
-  { name: "Kohinoor", min: 50, emoji: "👑", badgeClass: "bg-fuchsia-500/15 text-fuchsia-700 border-fuchsia-500/60" },
-];
-
-function getRank(totalAttempts: number): { current: Tier; next: Tier | null; remaining: number } {
-  let index = 0;
-  for (let i = 0; i < TIERS.length; i += 1) {
-    if (totalAttempts >= TIERS[i].min) {
-      index = i;
-    }
-  }
-  const current = TIERS[index];
-  const next = index + 1 < TIERS.length ? TIERS[index + 1] : null;
-  const remaining = next ? Math.max(0, next.min - totalAttempts) : 0;
-  return { current, next, remaining };
-}
-
-function toDateKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function computeStreak(startedAtValues: string[], today: Date): number {
-  const days = new Set<string>();
-  for (const value of startedAtValues) {
-    const parsed = new Date(value);
-    if (!Number.isNaN(parsed.getTime())) {
-      days.add(toDateKey(parsed));
-    }
-  }
-  if (days.size === 0) return 0;
-
-  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  // If nothing yet today, the streak is still alive if yesterday was practiced.
-  if (!days.has(toDateKey(cursor))) {
-    cursor.setDate(cursor.getDate() - 1);
-  }
-
-  let streak = 0;
-  while (days.has(toDateKey(cursor))) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
-}
-
 type Stats = ReturnType<typeof computeProgress> & {
   goal: number;
   review: { word: string; meaning: string; language: string }[];
@@ -82,8 +27,12 @@ type Stats = ReturnType<typeof computeProgress> & {
   streak: number;
 };
 
+const CARD =
+  "card-paper rounded-2xl border-2 border-b-4 shadow-[0_4px_0_0_rgba(120,80,40,0.12),0_12px_24px_-10px_rgba(120,80,40,0.3)]";
+
 function ProgressPage() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [rankPopup, setRankPopup] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -110,33 +59,72 @@ function ProgressPage() {
     })();
   }, []);
 
+  // Celebrate Silver and above, once per tier per browser tab session.
+  useEffect(() => {
+    if (!stats) return;
+    const r = getRank(stats.totalAttempts);
+    if (r.index < 1) return;
+    const key = `mynah-rank-popup-${r.current.name}`;
+    try {
+      if (window.sessionStorage.getItem(key) === "1") return;
+      window.sessionStorage.setItem(key, "1");
+    } catch {
+      // Storage unavailable: celebrate anyway.
+    }
+    setRankPopup(true);
+  }, [stats]);
+
   if (!stats) return <p className="text-muted-foreground">Loading…</p>;
 
   const rank = getRank(stats.totalAttempts);
+  const nextPct = rank.next
+    ? Math.min(100, Math.round(((stats.totalAttempts - rank.current.min) / (rank.next.min - rank.current.min)) * 100))
+    : 100;
 
   return (
     <section>
-      <h1 className="text-4xl font-extrabold">My progress</h1>
+      <div className="flex items-center gap-4">
+        <MynahMascot mood="celebrate" size="md" />
+        <div>
+          <h1 className="text-4xl font-extrabold">My progress</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Every card you practice moves you up the ranks.</p>
+        </div>
+      </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="card-paper p-6">
-          <p className="text-sm text-muted-foreground">Learner rank</p>
-          <div className="mt-2 flex items-center gap-3">
-            <span
-              className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-lg font-extrabold ${rank.current.badgeClass}`}
-            >
-              <span aria-hidden="true">{rank.current.emoji}</span>
-              {rank.current.name}
-            </span>
-          </div>
-          <p className="mt-3 text-sm text-muted-foreground">
+      <div className={`mt-6 ${CARD} p-6`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">Learner rank</h2>
+          <span className="text-sm text-muted-foreground">
             {rank.next
               ? `${rank.remaining} more ${rank.remaining === 1 ? "card" : "cards"} to reach ${rank.next.name}`
               : "You've reached the highest rank. Legendary!"}
-          </p>
+          </span>
         </div>
+        <div className="mt-4 grid grid-cols-5 gap-2">
+          {TIERS.map((tier, idx) => {
+            const reached = idx <= rank.index;
+            const active = idx === rank.index;
+            return (
+              <div
+                key={tier.name}
+                className={cn(
+                  "flex flex-col items-center rounded-2xl border-2 border-b-4 px-1 py-3 text-center transition-all",
+                  reached ? tier.badgeClass : "border-dashed border-border bg-muted/40 text-muted-foreground opacity-60 grayscale",
+                  active && `${tier.glowClass} scale-105`,
+                )}
+              >
+                <span className="text-3xl" aria-hidden="true">{tier.emoji}</span>
+                <span className="mt-1 text-xs font-extrabold sm:text-sm">{tier.name}</span>
+                <span className="text-[10px] opacity-70">{tier.min}+ cards</span>
+              </div>
+            );
+          })}
+        </div>
+        <Progress value={nextPct} className="mt-4 h-3" />
+      </div>
 
-        <div className="card-paper p-6">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className={`${CARD} border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50 p-6`}>
           <p className="text-sm text-muted-foreground">Daily streak</p>
           <p className="mt-1 flex items-center gap-2 font-display text-5xl font-extrabold text-orange-500">
             <span aria-hidden="true">🔥</span>
@@ -148,20 +136,22 @@ function ProgressPage() {
               : `${stats.streak === 1 ? "day" : "days"} in a row. Keep it going!`}
           </p>
         </div>
+
+        <div className={`${CARD} p-6`}>
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-bold">Today's goal</h2>
+            <span className="text-sm text-muted-foreground">{stats.todayCount} / {stats.goal} cards</span>
+          </div>
+          <Progress value={stats.goalPercent} className="mt-3 h-3" />
+        </div>
       </div>
 
-      <div className="mt-4 card-paper p-6">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-lg font-bold">Today's goal</h2>
-          <span className="text-sm text-muted-foreground">{stats.todayCount} / {stats.goal} cards</span>
-        </div>
-        <Progress value={stats.goalPercent} className="mt-3 h-3" />
-      </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div className="card-paper p-6"><p className="text-sm text-muted-foreground">Total words practiced</p><p className="font-display text-5xl font-extrabold text-primary">{stats.wordsPracticed}</p></div>
-        <div className="card-paper p-6"><p className="text-sm text-muted-foreground">Accuracy</p><p className="font-display text-5xl font-extrabold text-primary">{stats.accuracy}%</p></div>
+        <div className={`${CARD} p-6`}><p className="text-sm text-muted-foreground">Total words practiced</p><p className="font-display text-5xl font-extrabold text-primary">{stats.wordsPracticed}</p></div>
+        <div className={`${CARD} p-6`}><p className="text-sm text-muted-foreground">Accuracy</p><p className="font-display text-5xl font-extrabold text-primary">{stats.accuracy}%</p></div>
       </div>
-      <div className="mt-4 card-paper p-6">
+
+      <div className={`mt-4 ${CARD} p-6`}>
         <h2 className="text-lg font-bold">Words marked "Need Practice"</h2>
         {stats.review.length === 0 ? (
           <p className="mt-2 text-muted-foreground">Nothing to review yet.</p>
@@ -176,6 +166,19 @@ function ProgressPage() {
           </ul>
         )}
       </div>
+
+      <AchievementPopup
+        open={rankPopup}
+        variant="modal"
+        badge={`${rank.current.emoji} ${rank.current.name} Rank Unlocked!`}
+        title={`You're a ${rank.current.name} learner!`}
+        subtitle={
+          rank.next
+            ? `${stats.totalAttempts} cards practiced. ${rank.remaining} more to reach ${rank.next.name}.`
+            : `${stats.totalAttempts} cards practiced. You've reached the top rank!`
+        }
+        onClose={() => setRankPopup(false)}
+      />
     </section>
   );
 }
