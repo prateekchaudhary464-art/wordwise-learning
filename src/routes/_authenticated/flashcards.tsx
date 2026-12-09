@@ -211,8 +211,18 @@ function buildDeck(vocab: Card[], past: PastAttempt[], goal: number, seed: strin
     ...seededShuffle(needPractice, `${seed}-need`).map((c) => ({ ...c, isNew: false })),
     ...seededShuffle(mastered, `${seed}-review`).map((c) => ({ ...c, isNew: false })),
   ];
-  // No hardcoded card count: the deck is exactly the daily goal (1-40), or every word if fewer exist.
-  return ordered.slice(0, Math.min(goal, DAILY_GOAL_MAX));
+  // No hardcoded card count: the deck is exactly the daily goal (1-40).
+  const target = Math.min(goal, DAILY_GOAL_MAX);
+  const deck = ordered.slice(0, target);
+  // Fewer words than the goal? Repeat them (freshly shuffled each round) so the deck still reaches the goal.
+  for (let round = 1; deck.length > 0 && deck.length < target; round += 1) {
+    const again = seededShuffle(ordered.slice(0, target), `${seed}-repeat-${round}`);
+    for (const c of again) {
+      if (deck.length >= target) break;
+      deck.push({ ...c, isNew: false });
+    }
+  }
+  return deck;
 }
 
 // ---------------------------------------------------------------------------
@@ -224,6 +234,7 @@ function Flashcards() {
   const [ready, setReady] = useState(false);
   const [cards, setCards] = useState<DeckCard[]>([]);
   const [goal, setGoal] = useState(5);
+  const [uniqueWords, setUniqueWords] = useState(0);
   const [i, setI] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -259,6 +270,7 @@ function Flashcards() {
       const vocab: Card[] = (vocabRes.data ?? []).filter((v) => v.language === s.language);
       const dailyGoal = clampDailyGoal(prefRes.data?.daily_goal);
       setGoal(dailyGoal);
+      setUniqueWords(vocab.length);
 
       let past: PastAttempt[] = [];
       if (vocab.length > 0) {
@@ -450,9 +462,9 @@ function Flashcards() {
         </p>
       )}
 
-      {cards.length > 0 && cards.length < goal && (
+      {cards.length > 0 && uniqueWords < goal && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Daily goal is {goal}, but only {cards.length} {session.language} {cards.length === 1 ? "word is" : "words are"} available right now, so you get them all.
+          Only {uniqueWords} {session.language} {uniqueWords === 1 ? "word is" : "words are"} in the database, so some cards repeat to reach your goal of {goal}.
         </p>
       )}
 
