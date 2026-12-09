@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Practice pages read the user's latest row in `sessions` as the current session; no session id in the URL, so every page stays in sync with the last "Start Practice".
+- Pure practice rules (goal validation, progress math, mock tutor) live in `src/lib/practice.ts` with tests in `src/lib/__tests__`; keep UI free of this logic so it stays testable.
+- The AI tutor runs in a server function (`src/lib/tutor.functions.ts`) and falls back to the rule-based reply when the AI key is missing or a call fails, so chat never breaks.

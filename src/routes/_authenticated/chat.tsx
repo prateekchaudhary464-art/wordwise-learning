@@ -50,7 +50,7 @@ function Chat() {
     })();
   }, [modeFn]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [msgs]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs]);
 
   if (session === undefined) return <p className="text-muted-foreground">Loading…</p>;
   if (session === null) return <NoSession />;
